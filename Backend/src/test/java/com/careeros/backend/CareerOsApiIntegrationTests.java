@@ -1,7 +1,6 @@
 package com.careeros.backend;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +27,6 @@ class CareerOsApiIntegrationTests {
     private WebApplicationContext context;
 
     private MockMvc mockMvc;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @BeforeEach
     void setup() {
@@ -118,7 +116,7 @@ class CareerOsApiIntegrationTests {
                         .content("{\"title\":\"Integration Test Engineer\",\"description\":\"Temporary test job\",\"location\":\"Bengaluru\",\"workMode\":\"Hybrid\",\"jobType\":\"Full-Time\",\"openings\":2,\"skills\":[\"Java\",\"React\"]}"))
                 .andExpect(status().isCreated())
                 .andReturn();
-        String createdJobId = objectMapper.readTree(createdJobRes.getResponse().getContentAsString()).get("id").asText();
+        String createdJobId = JsonPath.read(createdJobRes.getResponse().getContentAsString(), "$.id");
 
         mockMvc.perform(delete("/api/recruiter/jobs/" + createdJobId)
                         .header("Authorization", "Bearer " + recruiterToken))
@@ -161,16 +159,13 @@ class CareerOsApiIntegrationTests {
     }
 
     private String loginAndGetToken(String email, String password, String role) throws Exception {
-        String body = objectMapper.writeValueAsString(
-                java.util.Map.of("email", email, "password", password, "role", role)
-        );
+        String body = "{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"role\":\"" + role + "\"}";
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andReturn();
-        JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
-        return json.get("token").asText();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.token");
     }
 }
